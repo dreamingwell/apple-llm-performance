@@ -76,20 +76,16 @@ def probe_release(feed):
 def main():
     if not TOKEN:
         print("probe: no GITHUB_TOKEN set; expect rate limiting", file=sys.stderr)
-    lines = []
     with ThreadPoolExecutor(max_workers=8) as pool:
-        lines += [r for r in pool.map(probe_issue, sorted(META)) if r]
+        lines = [r for r in pool.map(probe_issue, sorted(META)) if r]
+        # Match validate.py's issue coverage check; release rows don't count.
+        if len(META) - len(lines) > len(META) // 4:
+            print(f"probe: only {len(lines)} of {len(META)} tracked issues came back; "
+                  "refusing to emit a truncated watchlist", file=sys.stderr)
+            return 1
         lines += [r for r in pool.map(probe_release, R.RELEASE_FEEDS) if r]
     if not lines:
         print("probe: nothing fetched, refusing to emit an empty state", file=sys.stderr)
-        return 1
-    # A partial fetch is a failure, not a shorter watchlist. Rate limiting can
-    # drop most of the results while every individual request still "succeeds",
-    # and the caller usually redirects stdout straight over the state file.
-    expected = len(META) + len(R.RELEASE_FEEDS)
-    if len(lines) < expected // 2:
-        print(f"probe: only {len(lines)} of {expected} items came back - refusing to "
-              "emit a truncated watchlist", file=sys.stderr)
         return 1
 
     sys.stdout.write("\n".join(lines) + "\n")
