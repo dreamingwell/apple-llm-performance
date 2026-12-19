@@ -53,9 +53,9 @@ def api(url):
     try:
         with urllib.request.urlopen(url) as r:
             return json.load(r)
-    except Exception as e:
-        print(f"  ERR {url}: {e}", file=sys.stderr)
-        return []
+    except (OSError, ValueError) as e:
+        # An empty result would overwrite the saved ladder with incomplete measurements.
+        raise SystemExit(f"Could not measure {url}: {e}") from e
 
 
 def tree(repo):
