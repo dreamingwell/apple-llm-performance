@@ -6,6 +6,8 @@ catch is a template field that renders as literal text because its braces got
 doubled by accident - format() raises on a *missing* field, but an
 over-escaped one substitutes nothing and ships silently.
 """
+from collections import Counter
+from html.parser import HTMLParser
 import os
 import re
 import string
@@ -25,10 +27,6 @@ leaked = sorted(f for f in fields if "{" + f + "}" in html)
 if leaked:
     problems.append(f"template fields rendered as literal text: {', '.join(leaked)}")
 
-if 'id="card-' not in html:
-    problems.append("no model cards in the output")
-if "data-payload" not in html:
-    problems.append("no glance rows in the output")
 if "dict_items" in html or "OrderedDict" in html:
     problems.append("a Python repr leaked into the page")
 
@@ -38,8 +36,39 @@ for ch in re.findall(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]", html):
     problems.append(f"control character U+{ord(ch):04X} in the output")
     break
 
-cards = html.count('id="card-')
-rows = html.count("data-payload")
+
+class ModelElements(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.cards = Counter()
+        self.rows = Counter()
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        classes = (attrs.get("class") or "").split()
+        if tag == "a" and "ix-row" in classes:
+            counts = self.rows
+        elif tag == "section" and "model" in classes:
+            counts = self.cards
+        else:
+            return
+        model = attrs.get("data-model")
+        counts[model] += 1
+        if not attrs.get("data-payload"):
+            problems.append(f"{tag} for {model} has no data-payload")
+        if tag == "section" and attrs.get("id") != f"card-{model}":
+            problems.append(f"wrong card id for {model}")
+
+
+page = ModelElements()
+page.feed(html)
+page.close()
+expected = Counter(m["id"] for m in rs.MODELS)
+for kind, counts in (("cards", page.cards), ("glance rows", page.rows)):
+    if counts != expected:
+        problems.append(f"{kind}: missing {dict(expected - counts)}, extra {dict(counts - expected)}")
+
+cards, rows = sum(page.cards.values()), sum(page.rows.values())
 if cards < 10 or rows < 10:
     problems.append(f"suspiciously little content: {cards} cards, {rows} rows")
 
