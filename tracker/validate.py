@@ -104,7 +104,7 @@ def check_models():
         for field in ("NAME", "ARCH", "LICENSE", "CONTEXT", "HF", "NOTE"):
             if not getattr(m, field, None):
                 err(w, f"missing or empty {field}")
-        if getattr(m, "PARAMS_B", None) in (None, 0):
+        if not R.positive_number(getattr(m, "PARAMS_B", None)):
             err(w, "PARAMS_B must be the total parameter count in billions")
         if not getattr(m, "SOURCES", None):
             err(w, "SOURCES must cite at least one link; every figure needs a provenance")
@@ -156,20 +156,21 @@ def check_models():
                 at = f"{w} [{fam} {r.get('label','?')}]"
                 if r.get("kind") not in KINDS:
                     err(at, f"kind {r.get('kind')!r} must be one of {sorted(KINDS)}")
-                if not isinstance(r.get("gb"), (int, float)) or r["gb"] <= 0:
+                if not R.positive_number(r.get("gb")):
                     err(at, "gb must be a positive size in gigabytes")
+                else:
+                    if last is not None and r["gb"] > last:
+                        err(at, "ladder must be ordered largest first")
+                    last = r["gb"]
                 if r.get("kind") == "quant":
                     if r.get("bpw") is None:
                         err(at, "a quant rung needs bpw")
-                    elif not 0.5 <= r["bpw"] <= 20:
+                    elif not R.positive_number(r["bpw"]) or not 0.5 <= r["bpw"] <= 20:
                         err(at, f"bpw {r['bpw']} is outside a believable range; check PARAMS_B")
                 elif r.get("bpw") is not None:
                     err(at, f"kind {r['kind']!r} must not carry a bpw")
                 if not r.get("repo"):
                     err(at, "missing repo")
-                if last is not None and r["gb"] > last:
-                    err(at, "ladder must be ordered largest first")
-                last = r["gb"]
 
         # KV geometry
         kv = getattr(m, "KV", None)

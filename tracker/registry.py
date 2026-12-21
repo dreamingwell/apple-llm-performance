@@ -12,6 +12,7 @@ report every problem at once with a useful message, rather than the first one as
 a traceback.
 """
 import importlib.util
+import math
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -80,6 +81,11 @@ RELEASE_FEEDS = [dict(m.RELEASE_FEED, engine=m.ID)
 
 
 # ---------------------------------------------------------------------- models
+def positive_number(value):
+    return (type(value) is int and value > 0) or (
+        type(value) is float and math.isfinite(value) and value > 0)
+
+
 def _model(m):
     d = {"id": m.ID, "mod": m.MODALITY, "name": m.NAME, "arch": m.ARCH,
          "lic": m.LICENSE, "ctx": m.CONTEXT, "hf": m.HF, "note": m.NOTE,
@@ -90,7 +96,9 @@ def _model(m):
     if getattr(m, "CONTEXT_LABEL", None):
         d["ctx_label"] = m.CONTEXT_LABEL
     lad = getattr(m, "LADDER", {}) or {}
-    smallest = min((r["gb"] for rungs in lad.values() for r in rungs), default=0.0)
+    # Let validate.py report malformed sizes with the model and rung names.
+    sizes = (r.get("gb") for rungs in lad.values() for r in rungs)
+    smallest = min((size for size in sizes if positive_number(size)), default=0.0)
     d["w"] = smallest
     return d
 
