@@ -77,16 +77,32 @@ def rung(mid, repo, label, gb):
 def gguf_rungs(mid, repo, only):
     """One rung per quant name in the repo, summing its shards."""
     sizes = collections.defaultdict(int)
+    shards = collections.defaultdict(dict)
     for f in tree(repo):
         p = f.get("path", "")
         if not p.endswith(".gguf"):
             continue
-        base = re.sub(r"\.gguf$", "", re.sub(r"-\d{5}-of-\d{5}", "", p.split("/")[-1]))
+        stem = p.split("/")[-1][:-5]
+        split = re.search(r"-(\d{5})-of-(\d{5})$", stem)
+        base = stem[:split.start()] if split else stem
         if DRAFT.search(base):
             continue
         if only and not only.search(base):
             continue
-        sizes[base] += f.get("size", 0)
+        if split:
+            index, total = map(int, split.groups())
+            parts = shards[(p.rpartition("/")[0], base, total)]
+            if not 1 <= index <= total or index in parts or not f.get("size"):
+                raise ValueError(f"{repo}: invalid GGUF shard {p}")
+            parts[index] = f["size"]
+        else:
+            sizes[base] += f.get("size", 0)
+
+    # A partial tree would make the model appear to fit in less memory.
+    for (directory, base, total), parts in shards.items():
+        if len(parts) != total:
+            raise ValueError(f"{repo}: {directory}/{base} has {len(parts)} of {total} shards")
+        sizes[base] += sum(parts.values())
     return [rung(mid, repo, k, v / 1e9) for k, v in sizes.items() if v / 1e9 >= MIN_GB_GGUF]
 
 
