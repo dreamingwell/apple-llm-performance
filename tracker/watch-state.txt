@@ -64,7 +64,7 @@ lmstudio-ai/lmstudio-bug-tracker#2243|open|Native MLX tool calling: parser cover
 lmstudio-ai/lmstudio-bug-tracker#2265|open|MLX Gemma 4 silently ignores attached images and confabulates a description
 lmstudio-ai/lmstudio-bug-tracker#2273|open|MLX quants shown as having no tool use when they do
 lmstudio-ai/lmstudio-bug-tracker#2323|open|MLX engine silently clamps context to 4864 tokens, ignoring all overrides
-lmstudio-ai/lmstudio-bug-tracker#2324|open|Catalog entries show 'Invalid Key ID' with no download options
+lmstudio-ai/lmstudio-bug-tracker#2324|closed|Catalog entries show 'Invalid Key ID' with no download options
 ml-explore/mlx-lm#1162|open|Qwen3-Next hybrid cache silently fails, breaking the prompt cache
 ml-explore/mlx-lm#1192|closed|The DeepSeek V4 port thread
 ml-explore/mlx-lm#1233|open|PR: DeepSeek V4 model class, still open
